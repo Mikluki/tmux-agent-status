@@ -283,7 +283,7 @@ Default mode is sidebar-first:
 | `prefix + W` | Put the current session or pane into timed wait mode |
 
 The status bar is a watchlist: it shows the agents you pinned, each as a
-short tag coloured by state, and collapses everything else into one counter.
+short tag coloured by state, then one counter of every live agent.
 
 ```text
 bug  rfc✓  perf?   ·6
@@ -304,11 +304,12 @@ Nothing on the bar varies with time: no durations and no animation, so a
 glance costs nothing when nothing has changed. Age lives in the picker
 instead.
 
-The trailing `·N` counts the agents you did not pin. It is muted normally
-and takes the ask colour when one of them is asking, so an opt-in watchlist
-cannot quietly lose an agent that is blocked on you. A finished agent does not
-light it: done is the resting state, so with several agents something
-unpinned is nearly always done.
+The trailing `·N` is the total number of live agents, pinned or not, in any
+state (a dead pin is not counted). It is muted normally and takes the ask
+colour when an unpinned agent is asking, so an opt-in watchlist cannot quietly
+lose an agent that is blocked on you; a pinned one already shows its `?` tag.
+A finished agent does not light it: done is the resting state, so with several
+agents something is nearly always done.
 
 When a pinned pane dies, its pin is dropped if the agent had finished, and
 otherwise held in the muted colour until you unpin it. Pins last as long as

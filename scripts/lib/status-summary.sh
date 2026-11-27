@@ -7,18 +7,20 @@ _STATUS_SUMMARY_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=pins.sh
 source "$_STATUS_SUMMARY_LIB_DIR/pins.sh"
 
-# The status bar is a watchlist, not a census: it shows the agents you pinned,
-# each as its tag, coloured by state. Nothing on the bar varies with time —
+# The status bar is a watchlist plus a census: it shows the agents you pinned,
+# each as its tag, coloured by state, then the total number of live agents. Nothing on the bar varies with time —
 # no durations and no animation — so a glance costs nothing when nothing has
 # changed. Age lives in the picker instead.
 #
 #     bug  rfc✓  perf   ·6
 #
-# The trailing "·N" counts the agents you did not pin, and takes the ask
-# colour when one of them is asking. It is the insurance against an opt-in
-# watchlist quietly losing an agent that is blocked on you. Done does not
-# count: it is the resting state, so with many agents something unpinned is
-# always done and the counter would be lit all the time.
+# The trailing "·N" counts every live agent, pinned or not, in any state. It
+# is drawn in the muted colour and takes the ask colour when an UNPINNED agent
+# is asking: the insurance against an opt-in watchlist quietly losing an agent
+# that is blocked on you (a pinned one already shows its own "?" tag). Done
+# never lights it: it is the resting state, so with many agents something is
+# always done and the counter would be lit all the time. Dead pins are not
+# live agents and do not count.
 
 # Colours are themeable through @agent-status-color-{working,ask,done,wait,
 # muted}. A value may be a tmux format (e.g. '#{@base0A}'), so it is expanded
@@ -74,15 +76,21 @@ agent_status_mark() {
 }
 
 # render_status_summary [pane_id<TAB>state ...]
-# One tag per pinned agent, in pin order, plus the unpinned overflow count.
+# One tag per pinned agent, in pin order, plus the total live-agent count.
 render_status_summary() {
     load_status_colors
 
     local resolved=()
     mapfile -t resolved < <(printf '%s\n' "$@" | pins_render_specs)
 
+    # pins_render_specs reports the unpinned overflow; only its ask alert is
+    # used here. The counter itself is the total of live agents given to us.
     local overflow=0 alert=0
     IFS=':' read -r overflow alert <<< "${resolved[0]:-0:0}"
+    local total=0 agent
+    for agent in "$@"; do
+        [ -n "${agent%%$'\t'*}" ] && total=$((total + 1))
+    done
 
     # Two spaces between tags; a wider gap before the overflow count so the
     # watchlist and the counter read as two separate things.
@@ -98,11 +106,11 @@ render_status_summary() {
         out+="$(agent_status_style "$state")${tag}$(agent_status_mark "$state")#[default]"
     done
 
-    if (( overflow > 0 )); then
+    if (( total > 0 )); then
         local overflow_style="#[fg=$STATUS_COLOR_MUTED]"
         (( alert )) && overflow_style="#[fg=$STATUS_COLOR_ASK]"
         [ -n "$out" ] && out+="   "
-        out+="${overflow_style}·${overflow}#[default]"
+        out+="${overflow_style}·${total}#[default]"
     fi
 
     printf '%s\n' "$out"

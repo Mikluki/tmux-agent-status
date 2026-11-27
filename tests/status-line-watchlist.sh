@@ -76,14 +76,14 @@ echo "done"    > "$PANE_DIR/api_%14.status"
 echo "ask"     > "$PANE_DIR/api_%16.status"
 
 assert_eq "#[fg=magenta]·3#[default]" "$("$REPO_DIR/scripts/status-line.sh")" \
-    "with nothing pinned the bar is just the overflow count, in the ask colour for the asking %16"
+    "with nothing pinned the bar is just the total count, in the ask colour for the asking %16"
 
 "$REPO_DIR/scripts/pin-target.sh" --apply "%12" "bug" >/dev/null 2>&1
 "$REPO_DIR/scripts/pin-target.sh" --apply "%16" "web" >/dev/null 2>&1
 
 pinned="$("$REPO_DIR/scripts/status-line.sh")"
-assert_eq "#[fg=yellow]bug#[default]  #[fg=magenta,bold]web?#[default]   #[fg=default]·1#[default]" \
-    "$pinned" "pinned panes should render as tags in pin order, the done %14 counted dim"
+assert_eq "#[fg=yellow]bug#[default]  #[fg=magenta,bold]web?#[default]   #[fg=default]·3#[default]" \
+    "$pinned" "pinned panes should render as tags in pin order, all three live agents counted dim"
 assert_eq "$pinned" "$("$REPO_DIR/scripts/status-line.sh")" \
     "the bar should be byte-identical while no agent changes state"
 
