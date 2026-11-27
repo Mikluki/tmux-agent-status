@@ -55,7 +55,7 @@ load_status_colors() {
 # Per-state tmux style prefix. Muted covers dead pins and the overflow count.
 agent_status_style() {
     case "$1" in
-        working) echo "#[fg=$STATUS_COLOR_WORKING,bold]" ;;
+        working) echo "#[fg=$STATUS_COLOR_WORKING]" ;;
         ask)     echo "#[fg=$STATUS_COLOR_ASK,bold]" ;;
         wait)    echo "#[fg=$STATUS_COLOR_WAIT]" ;;
         dead)    echo "#[fg=$STATUS_COLOR_MUTED]" ;;
