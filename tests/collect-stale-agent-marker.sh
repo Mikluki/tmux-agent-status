@@ -3,7 +3,8 @@
 # Quitting an agent but keeping its pane used to leave the hook-written
 # .agent/.status markers behind forever, so the pane kept showing up as a
 # phantom agent row wearing its last status. collect_data now retires those
-# markers, without touching panes whose agent is merely unrecognised.
+# markers, without touching panes whose agent is merely unrecognised. Closing
+# a session's last agent pane likewise retires the session-level status.
 
 set -uo pipefail
 
@@ -21,6 +22,8 @@ mkdir -p "$FAKE_BIN" "$TEST_PANE_DIR"
 # repo:  %1 bare shell (agent quit), %2 running claude, %3 nvim (foreground is
 #        not a shell, so an unrecognised agent could still be in there)
 # gone:  %4 bare shell, the session's only agent pane
+# closed: %6 bare shell that never ran an agent; its agent pane %5 was closed
+# repo also had an agent pane %9 that was closed
 cat > "$FAKE_BIN/tmux" <<'EOF'
 #!/usr/bin/env bash
 
@@ -38,11 +41,13 @@ repo	%1	/home/test/repo	100	1	zsh	zsh
 repo	%2	/home/test/repo	200	1	zsh	claude
 repo	%3	/home/test/repo	300	1	zsh	nvim
 gone	%4	/home/test/gone	400	1	zsh	zsh
+closed	%6	/home/test/closed	600	1	zsh	zsh
 OUT
         else
             case "${3:-}" in
                 repo*) printf '%s\n' %1 %2 %3 ;;
                 gone*) printf '%s\n' %4 ;;
+                closed*) printf '%s\n' %6 ;;
             esac
         fi
         ;;
@@ -64,6 +69,7 @@ case "${2:-}" in
 201 200
 300 1
 400 1
+600 1
 OUT
         ;;
     pid=,args=)
@@ -73,6 +79,7 @@ OUT
 201 claude
 300 nvim
 400 -zsh
+600 -zsh
 OUT
         ;;
     pid=,ppid=,args=)
@@ -82,6 +89,7 @@ OUT
 201 200 claude
 300 1 nvim
 400 1 -zsh
+600 1 -zsh
 OUT
         ;;
     *)
@@ -113,7 +121,7 @@ seed_state() {
     rm -rf "$TEST_PANE_DIR"
     mkdir -p "$TEST_PANE_DIR"
     local pane
-    for pane in repo_%1 repo_%3 gone_%4; do
+    for pane in repo_%1 repo_%3 gone_%4 closed_%5 repo_%9; do
         echo "claude" > "$TEST_PANE_DIR/${pane}.agent"
         echo "done" > "$TEST_PANE_DIR/${pane}.status"
     done
@@ -121,6 +129,7 @@ seed_state() {
     echo "working" > "$TEST_PANE_DIR/repo_%2.status"
     echo "working" > "$CACHE_DIR/repo.status"
     echo "done" > "$CACHE_DIR/gone.status"
+    echo "done" > "$CACHE_DIR/closed.status"
 }
 
 export PATH="$FAKE_BIN:$PATH"
@@ -157,6 +166,14 @@ assert_file "$TEST_PANE_DIR/repo_%1.agent" \
     "a single agent-less cycle must not retire a marker (debounce)"
 assert_file "$CACHE_DIR/gone.status" \
     "session status must survive the first agent-less cycle"
+assert_no_file "$TEST_PANE_DIR/closed_%5.agent" \
+    "marker for a closed pane should be removed at once"
+assert_no_file "$CACHE_DIR/closed.status" \
+    "session status should be dropped once its only agent pane is closed"
+assert_no_file "$TEST_PANE_DIR/repo_%9.agent" \
+    "marker for a closed pane in a busy session should be removed"
+assert_file "$CACHE_DIR/repo.status" \
+    "closing one agent pane must keep the status of a session with agents left"
 
 cycle
 assert_no_file "$TEST_PANE_DIR/repo_%1.agent" \

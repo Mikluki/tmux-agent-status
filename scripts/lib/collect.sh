@@ -663,12 +663,17 @@ collect_data() {
         pid_id="${bname##*_}"
         [[ -z "${LIVE_PANES[$pid_id]:-}" ]] && rm -f "$psf"
     done
+    # Sessions whose agent markers this cycle removed. A session left with no
+    # marker and no live agent has its session-level status retired below.
+    local -A _retired_sessions=()
     for paf in "$STATUS_DIR/panes/"*.agent; do
         [ -f "$paf" ] || continue
         local bname pid_id
         bname=$(basename "$paf" .agent)
         pid_id="${bname##*_}"
-        [[ -z "${LIVE_PANES[$pid_id]:-}" ]] && rm -f "$paf"
+        [[ -n "${LIVE_PANES[$pid_id]:-}" ]] && continue
+        rm -f "$paf"
+        _retired_sessions["${bname%_${pid_id}}"]=1
     done
 
     # Retire markers for panes that are still alive but no longer run their
@@ -694,7 +699,6 @@ collect_data() {
     done
     _AGENT_GONE_STRIKES=()
 
-    local -A _retired_sessions=()
     for paf in "$STATUS_DIR/panes/"*.agent; do
         [ -f "$paf" ] || continue
         local bname pid_id
@@ -716,11 +720,12 @@ collect_data() {
         fi
     done
 
-    # Retiring the last marker in a session also retires the session-level
-    # status, which would otherwise keep the session in the sidebar inbox and
-    # the status-line counts with nothing behind it. Only sessions this sweep
-    # just touched are considered, so sessions tracked purely at session level
-    # (SSH remotes, hooks that fired without TMUX_PANE) are left alone.
+    # Retiring the last marker in a session, whether its pane closed or its
+    # agent quit, also retires the session-level status, which would otherwise
+    # keep the session in the sidebar inbox and the status-line counts with
+    # nothing behind it. Only sessions this cycle just touched are considered,
+    # so sessions tracked purely at session level (SSH remotes, hooks that
+    # fired without TMUX_PANE) are left alone.
     local _rs
     for _rs in "${!_retired_sessions[@]}"; do
         [[ -n "${live_agent_sessions[$_rs]:-}" ]] && continue
