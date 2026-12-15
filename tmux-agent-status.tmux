@@ -11,6 +11,8 @@ default_wait_key="W"
 switcher_key=$(tmux show-option -gqv "@agent-status-key")
 next_done_key=$(tmux show-option -gqv "@agent-next-done-key")
 wait_key=$(tmux show-option -gqv "@agent-wait-key")
+# Optional extra no-prefix (root table) key for the fzf switcher, e.g. "F9".
+root_key=$(tmux show-option -gqv "@agent-status-root-key")
 
 [ -z "$switcher_key" ] && switcher_key="$default_switcher_key"
 [ -z "$next_done_key" ] && next_done_key="$default_next_done_key"
@@ -47,6 +49,7 @@ bind_fzf_switcher() {
             printf -v launch 'env TMUX_AGENT_SWITCHER_MODE=%q %q' \
                 "$switcher_default_mode" "$CURRENT_DIR/scripts/hook-based-switcher.sh"
             tmux bind-key "$key" new-window -n "agent-status" "$launch"
+            [ -n "$root_key" ] && tmux bind-key -n "$root_key" new-window -n "agent-status" "$launch"
             ;;
         "popup"|*)
             # Popup geometry varies by mode + preview state, so the popup
@@ -57,6 +60,7 @@ bind_fzf_switcher() {
             printf -v launch 'env TMUX_AGENT_SWITCHER_ORIGIN=#{pane_id} TMUX_AGENT_SWITCHER_MODE=%q %q' \
                 "$switcher_default_mode" "$CURRENT_DIR/scripts/switcher-popup-loop.sh"
             tmux bind-key "$key" run-shell -b "$launch"
+            [ -n "$root_key" ] && tmux bind-key -n "$root_key" run-shell -b "$launch"
             ;;
     esac
 }

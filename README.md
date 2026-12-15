@@ -373,6 +373,7 @@ In multi-window sessions, sidebar and inbox rows labeled with a window name oper
 
 ```tmux
 set -g @agent-status-key "S"
+set -g @agent-status-root-key ""            # optional extra no-prefix key for the switcher, e.g. "F9"
 set -g @agent-sidebar-key "o"
 set -g @agent-next-done-key "N"
 set -g @agent-wait-key "W"
