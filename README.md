@@ -341,6 +341,12 @@ format such as `#{@base0A}`; it is expanded every time the bar is rebuilt, so
 a theme switch recolours the bar within about ten seconds. An option that is
 unset or expands to nothing uses the default.
 
+A sixth, `@agent-status-color-active`, is off unless set: it tints the
+background of the tag whose pane you are focused on, so you can tell which
+pinned agent you are in. Each client sees its own focus, the tint follows a
+pane switch at once, and no tag moves. Pick a faint shade, such as your
+theme's surface colour (`#{@base01}` in a base16 palette).
+
 Inside the popup switcher:
 
 - `Enter` switches to the selected session, window, or pane
@@ -414,6 +420,7 @@ set -g @agent-status-color-ask     "magenta"    # bold; also the lit ·N count
 set -g @agent-status-color-done    "green"
 set -g @agent-status-color-wait    "cyan"
 set -g @agent-status-color-muted   "default"    # ·N count and dead pins
+set -g @agent-status-color-active  ""           # bg of the focused agent's tag; off when unset
 # e.g. with a base16 theme that exports its palette as user options:
 # set -g @agent-status-color-working "#{@base0A}"
 

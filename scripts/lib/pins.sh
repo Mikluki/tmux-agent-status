@@ -233,7 +233,7 @@ pin_remove() {
 # Resolve the watchlist against the agents that currently exist.
 #
 # Reads "pane_id<TAB>state" lines on stdin — every tracked agent, in any order.
-# Writes "<overflow>:<alert>" as the first line, then one "tag:state:hint" spec
+# Writes "<overflow>:<alert>" as the first line, then one "tag:state:hint:pane" spec
 # per visible pin, in pin order. State is the live state, or "dead" for a pinned
 # pane that is gone but was not finished. Prunes and refreshes the store as a
 # side effect, so a pin that finished and vanished disappears on its own.
@@ -263,10 +263,10 @@ pins_render_specs() {
         taken+="$PIN_HINT"
         if [ -n "$state" ]; then
             [ "$state" != "$last" ] && dirty=1
-            specs+=("${tag}:${state}:${PIN_HINT}")
+            specs+=("${tag}:${state}:${PIN_HINT}:${pane}")
             records+=("${tag}"$'\t'"${pane}"$'\t'"${state}")
         else
-            specs+=("${tag}:dead:${PIN_HINT}")
+            specs+=("${tag}:dead:${PIN_HINT}:${pane}")
             records+=("${tag}"$'\t'"${pane}"$'\t'"${last}")
         fi
     done < <(pins_read)

@@ -41,15 +41,20 @@ STATUS_COLOR_MUTED="$STATUS_COLOR_DEFAULT_MUTED"
 # Set when the jump chord (@agent-snipe-key) is on: each tag then underlines
 # the key that jumps to it.
 STATUS_SNIPE_KEY=""
+# Background tint for the tag of the agent whose pane the viewing client has
+# focused (@agent-status-color-active). Off when unset: no default suits every
+# theme.
+STATUS_COLOR_ACTIVE=""
 
-# One tmux round-trip for all five colours and the chord key.
+# One tmux round-trip for all colours and the chord key.
 load_status_colors() {
-    local raw="" working="" ask="" done="" wait="" muted="" snipe=""
+    local raw="" working="" ask="" done="" wait="" muted="" snipe="" active=""
     raw=$(tmux display-message -p \
-        '#{E:@agent-status-color-working}|#{E:@agent-status-color-ask}|#{E:@agent-status-color-done}|#{E:@agent-status-color-wait}|#{E:@agent-status-color-muted}|#{@agent-snipe-key}' \
+        '#{E:@agent-status-color-working}|#{E:@agent-status-color-ask}|#{E:@agent-status-color-done}|#{E:@agent-status-color-wait}|#{E:@agent-status-color-muted}|#{@agent-snipe-key}|#{E:@agent-status-color-active}' \
         2>/dev/null || true)
-    IFS='|' read -r working ask done wait muted snipe <<< "$raw"
+    IFS='|' read -r working ask done wait muted snipe active <<< "$raw"
     STATUS_SNIPE_KEY="$snipe"
+    STATUS_COLOR_ACTIVE="$active"
 
     STATUS_COLOR_WORKING="${working:-$STATUS_COLOR_DEFAULT_WORKING}"
     STATUS_COLOR_ASK="${ask:-$STATUS_COLOR_DEFAULT_ASK}"
@@ -116,15 +121,21 @@ render_status_summary() {
 
     # Two spaces between tags; a wider gap before the overflow count so the
     # watchlist and the counter read as two separate things.
-    local out="" spec tag state hint
+    local out="" spec tag state hint pane active_style
     local i=1
     while (( i < ${#resolved[@]} )); do
         spec="${resolved[$i]}"
         i=$((i + 1))
         [ -n "$spec" ] || continue
-        IFS=':' read -r tag state hint <<< "$spec"
+        IFS=':' read -r tag state hint pane <<< "$spec"
         [ -n "$out" ] && out+="  "
-        out+="$(agent_status_style "$state")$(agent_status_tag "$tag" "$hint")$(agent_status_mark "$state")#[default]"
+        # tmux expands #() output on every draw, per client, so the tint
+        # follows that client's focused pane at once, with no re-render.
+        active_style=""
+        if [ -n "$STATUS_COLOR_ACTIVE" ] && [ -n "$pane" ]; then
+            active_style="#{?#{==:#{pane_id},${pane}},#[bg=${STATUS_COLOR_ACTIVE}],}"
+        fi
+        out+="${active_style}$(agent_status_style "$state")$(agent_status_tag "$tag" "$hint")$(agent_status_mark "$state")#[default]"
     done
 
     if (( total > 0 )); then

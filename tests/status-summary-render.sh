@@ -136,6 +136,17 @@ assert_eq \
 "#[fg=yellow]aa#[default]  #[fg=colour9,bold]bb?#[default]  #[fg=green]cc✓#[default]  #[fg=colour3]dd#[default]  #[fg=default]ee#[default]   #[fg=default]·5#[default]" \
     "$(render_status_summary "%1${tab}working" "%2${tab}ask" "%3${tab}done" "%4${tab}wait" "%6${tab}working")" \
     "colours that expand to nothing should fall back to the defaults"
+
+# An active colour wraps each tag in a per-client focus check, which tmux
+# evaluates on every draw; unset (above) leaves the tags bare.
+printf '%s\n' '||||||#2a273f' > "$TMUX_FAKE_COLORS"
+pins_write < /dev/null
+pin_set "%1" "aa"
+pin_set "%2" "bb"
+assert_eq \
+"#{?#{==:#{pane_id},%1},#[bg=#2a273f],}#[fg=yellow]aa#[default]  #{?#{==:#{pane_id},%2},#[bg=#2a273f],}#[fg=magenta,bold]bb?#[default]   #[fg=default]·2#[default]" \
+    "$(render_status_summary "%1${tab}working" "%2${tab}ask")" \
+    "an active colour should tint the tag of the focused agent pane"
 rm -f "$TMUX_FAKE_COLORS"
 
 # The same lookup against a real, isolated tmux server proves that a colour
