@@ -13,6 +13,8 @@
 #   --apply <pane> <tag>      Pin or rename. Empty input leaves the pin as it
 #                             was. The picker's and the prompt's callback.
 #   --rename <session:pane>   Opens the same prompt on the tmux status line.
+#   --bind-keys               Rebuild the jump chord's table from the current
+#                             pins (plugin load).
 
 set -euo pipefail
 
@@ -122,6 +124,9 @@ case "${1:-}" in
         ;;
     --rename)
         prompt_rename "${2:-}"
+        ;;
+    --bind-keys)
+        pins_bind_snipe_current
         ;;
     *)
         prompt_rename "${1:-}"

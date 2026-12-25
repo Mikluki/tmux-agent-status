@@ -38,14 +38,18 @@ STATUS_COLOR_ASK="$STATUS_COLOR_DEFAULT_ASK"
 STATUS_COLOR_DONE="$STATUS_COLOR_DEFAULT_DONE"
 STATUS_COLOR_WAIT="$STATUS_COLOR_DEFAULT_WAIT"
 STATUS_COLOR_MUTED="$STATUS_COLOR_DEFAULT_MUTED"
+# Set when the jump chord (@agent-snipe-key) is on: each tag then underlines
+# the key that jumps to it.
+STATUS_SNIPE_KEY=""
 
-# One tmux round-trip for all five colours.
+# One tmux round-trip for all five colours and the chord key.
 load_status_colors() {
-    local raw="" working="" ask="" done="" wait="" muted=""
+    local raw="" working="" ask="" done="" wait="" muted="" snipe=""
     raw=$(tmux display-message -p \
-        '#{E:@agent-status-color-working}|#{E:@agent-status-color-ask}|#{E:@agent-status-color-done}|#{E:@agent-status-color-wait}|#{E:@agent-status-color-muted}' \
+        '#{E:@agent-status-color-working}|#{E:@agent-status-color-ask}|#{E:@agent-status-color-done}|#{E:@agent-status-color-wait}|#{E:@agent-status-color-muted}|#{@agent-snipe-key}' \
         2>/dev/null || true)
-    IFS='|' read -r working ask done wait muted <<< "$raw"
+    IFS='|' read -r working ask done wait muted snipe <<< "$raw"
+    STATUS_SNIPE_KEY="$snipe"
 
     STATUS_COLOR_WORKING="${working:-$STATUS_COLOR_DEFAULT_WORKING}"
     STATUS_COLOR_ASK="${ask:-$STATUS_COLOR_DEFAULT_ASK}"
@@ -75,6 +79,24 @@ agent_status_mark() {
     esac
 }
 
+# agent_status_tag <tag> <hint> — the tag with its jump key underlined: the
+# first character that matches it, or the key appended when the tag has none.
+agent_status_tag() {
+    local tag="$1" hint="$2" lower i
+    if [ -z "$hint" ] || [ -z "$STATUS_SNIPE_KEY" ]; then
+        printf '%s' "$tag"
+        return 0
+    fi
+    lower="${tag,,}"
+    for (( i = 0; i < ${#lower}; i++ )); do
+        if [ "${lower:i:1}" = "$hint" ]; then
+            printf '%s#[underscore]%s#[nounderscore]%s' "${tag:0:i}" "${tag:i:1}" "${tag:i+1}"
+            return 0
+        fi
+    done
+    printf '%s#[underscore]%s#[nounderscore]' "$tag" "$hint"
+}
+
 # render_status_summary [pane_id<TAB>state ...]
 # One tag per pinned agent, in pin order, plus the total live-agent count.
 render_status_summary() {
@@ -94,16 +116,15 @@ render_status_summary() {
 
     # Two spaces between tags; a wider gap before the overflow count so the
     # watchlist and the counter read as two separate things.
-    local out="" spec tag state
+    local out="" spec tag state hint
     local i=1
     while (( i < ${#resolved[@]} )); do
         spec="${resolved[$i]}"
         i=$((i + 1))
         [ -n "$spec" ] || continue
-        tag="${spec%:*}"
-        state="${spec##*:}"
+        IFS=':' read -r tag state hint <<< "$spec"
         [ -n "$out" ] && out+="  "
-        out+="$(agent_status_style "$state")${tag}$(agent_status_mark "$state")#[default]"
+        out+="$(agent_status_style "$state")$(agent_status_tag "$tag" "$hint")$(agent_status_mark "$state")#[default]"
     done
 
     if (( total > 0 )); then

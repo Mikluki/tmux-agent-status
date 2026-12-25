@@ -311,6 +311,25 @@ lose an agent that is blocked on you; a pinned one already shows its `?` tag.
 A finished agent does not light it: done is the resting state, so with several
 agents something is nearly always done.
 
+### Jump chord
+
+Set `@agent-snipe-key` (e.g. `M-j`) to jump straight to a pinned agent with
+no popup: press the chord key, then the agent's letter. Each tag underlines
+its letter on the bar:
+
+```text
+r̲fc  ru̲n✓  b̲ug   ·6
+```
+
+A pin's letter is the first character of its tag that no earlier pin has
+taken (`rfc` gets `r`, so `run` gets `u`), else the first free key of
+`asdfghjkl…`, appended to the tag. Letters follow pin order, so a pin keeps
+its letter until an earlier pin it collided with goes away. Every letter is a
+plain `switch-client` binding in the `agent-snipe` key table, rebuilt whenever
+the pins change, so a jump runs no shell and is as fast as any built-in key.
+After the chord key, `Space` jumps to the next ready agent, and any other key
+cancels without reaching the pane.
+
 When a pinned pane dies, its pin is dropped if the agent had finished, and
 otherwise held in the muted colour until you unpin it. Pins last as long as
 the tmux server and are not written to disk: pane ids are recycled across
@@ -374,6 +393,7 @@ In multi-window sessions, sidebar and inbox rows labeled with a window name oper
 ```tmux
 set -g @agent-status-key "S"
 set -g @agent-status-root-key ""            # optional extra no-prefix key for the switcher, e.g. "F9"
+set -g @agent-snipe-key ""                  # optional no-prefix jump chord, e.g. "M-j" (see Jump chord)
 set -g @agent-sidebar-key "o"
 set -g @agent-next-done-key "N"
 set -g @agent-wait-key "W"

@@ -15,12 +15,66 @@
 # identity, so re-sorting would force a re-read every glance. <last_state> is
 # the last state seen while the pane was alive; it decides what happens when
 # the pane dies (dropped if it finished, held dim otherwise).
+#
+# Each pin also has a jump key (its "hint"): the first character of its tag
+# that no earlier pin holds, else the first free key of PINS_HINT_POOL. Hints
+# are derived from pin order rather than stored, so a pin keeps its key until
+# an earlier pin it collided with goes away. With @agent-snipe-key set, the
+# key table PINS_SNIPE_TABLE binds every hint to a plain switch-client, rebuilt
+# on each store write, so a jump runs no shell at all.
 
 [[ -n "${_PINS_LIB_LOADED:-}" ]] && return 0
 _PINS_LIB_LOADED=1
 
 PINS_OPTION="@agent-pins"
 PINS_TAG_MAX=5
+PINS_HINT_POOL="asdfghjklqwertyuiopzxcvbnm0123456789"
+PINS_SNIPE_TABLE="agent-snipe"
+PINS_SNIPE_OPTION="@agent-snipe-key"
+
+# pin_pick_hint <tag> <taken> — sets PIN_HINT to the jump key for a tag, given
+# the keys already taken by earlier pins (a string of characters). Empty when
+# every key is taken.
+pin_pick_hint() {
+    local tag="${1,,}" taken="$2" c i
+    PIN_HINT=""
+    for (( i = 0; i < ${#tag}; i++ )); do
+        c="${tag:i:1}"
+        [[ "$c" == [a-z0-9] ]] || continue
+        if [[ "$taken" != *"$c"* ]]; then
+            PIN_HINT="$c"
+            return 0
+        fi
+    done
+    for (( i = 0; i < ${#PINS_HINT_POOL}; i++ )); do
+        c="${PINS_HINT_POOL:i:1}"
+        if [[ "$taken" != *"$c"* ]]; then
+            PIN_HINT="$c"
+            return 0
+        fi
+    done
+}
+
+# pins_bind_snipe [tag<TAB>pane ...] — rebuild the jump table from the given
+# pins, in pin order, in one tmux call. A no-op unless the chord is enabled.
+pins_bind_snipe() {
+    [ -n "$(tmux show-option -gqv "$PINS_SNIPE_OPTION" 2>/dev/null)" ] || return 0
+
+    local args=() line tag pane taken="" i
+    for (( i = 0; i < ${#PINS_HINT_POOL}; i++ )); do
+        args+=(unbind-key -q -T "$PINS_SNIPE_TABLE" "${PINS_HINT_POOL:i:1}" ";")
+    done
+    for line in "$@"; do
+        tag="${line%%$'\t'*}"
+        pane="${line#*$'\t'}"
+        pin_pick_hint "$tag" "$taken"
+        [ -n "$PIN_HINT" ] || continue
+        taken+="$PIN_HINT"
+        args+=(bind-key -T "$PINS_SNIPE_TABLE" "$PIN_HINT" switch-client -t "$pane" ";")
+    done
+    unset 'args[${#args[@]}-1]'
+    tmux "${args[@]}" >/dev/null 2>&1 || true
+}
 
 # One "tag<TAB>pane_id<TAB>last_state" line per pin, in pin order.
 pins_read() {
@@ -35,10 +89,11 @@ pins_read() {
 
 # Replace the store with the "tag<TAB>pane_id<TAB>last_state" lines on stdin.
 pins_write() {
-    local records=() tag pane state
+    local records=() targets=() tag pane state
     while IFS=$'\t' read -r tag pane state; do
         [ -n "$tag" ] && [ -n "$pane" ] || continue
         records+=("${tag}:${pane}:${state}")
+        targets+=("${tag}"$'\t'"${pane}")
     done
 
     if (( ${#records[@]} == 0 )); then
@@ -46,6 +101,16 @@ pins_write() {
     else
         tmux set-option -gq "$PINS_OPTION" "${records[*]}" >/dev/null 2>&1 || true
     fi
+    pins_bind_snipe "${targets[@]}"
+}
+
+# Rebuild the jump table from the current store (plugin load).
+pins_bind_snipe_current() {
+    local targets=() tag pane state
+    while IFS=$'\t' read -r tag pane state; do
+        [ -n "$tag" ] && targets+=("${tag}"$'\t'"${pane}")
+    done < <(pins_read)
+    pins_bind_snipe "${targets[@]}"
 }
 
 # Tag currently pinned to a pane, if any.
@@ -168,14 +233,14 @@ pin_remove() {
 # Resolve the watchlist against the agents that currently exist.
 #
 # Reads "pane_id<TAB>state" lines on stdin — every tracked agent, in any order.
-# Writes "<overflow>:<alert>" as the first line, then one "tag:state" spec per
-# visible pin, in pin order. State is the live state, or "dead" for a pinned
+# Writes "<overflow>:<alert>" as the first line, then one "tag:state:hint" spec
+# per visible pin, in pin order. State is the live state, or "dead" for a pinned
 # pane that is gone but was not finished. Prunes and refreshes the store as a
 # side effect, so a pin that finished and vanished disappears on its own.
 pins_render_specs() {
     local -A live_state=()
     local -A pinned=()
-    local pane state tag last
+    local pane state tag last taken=""
     local specs=() records=()
     local dirty=0 overflow=0 alert=0
 
@@ -188,15 +253,20 @@ pins_render_specs() {
         [ -n "$tag" ] || continue
         pinned[$pane]=1
         state="${live_state[$pane]:-}"
-        if [ -n "$state" ]; then
-            [ "$state" != "$last" ] && dirty=1
-            specs+=("${tag}:${state}")
-            records+=("${tag}"$'\t'"${pane}"$'\t'"${state}")
-        elif [ "$last" = "done" ]; then
+        if [ -z "$state" ] && [ "$last" = "done" ]; then
             # Finished and gone: the pin has served its purpose.
             dirty=1
+            continue
+        fi
+        # Hints follow the surviving pins, matching the rebuilt jump table.
+        pin_pick_hint "$tag" "$taken"
+        taken+="$PIN_HINT"
+        if [ -n "$state" ]; then
+            [ "$state" != "$last" ] && dirty=1
+            specs+=("${tag}:${state}:${PIN_HINT}")
+            records+=("${tag}"$'\t'"${pane}"$'\t'"${state}")
         else
-            specs+=("${tag}:dead")
+            specs+=("${tag}:dead:${PIN_HINT}")
             records+=("${tag}"$'\t'"${pane}"$'\t'"${last}")
         fi
     done < <(pins_read)

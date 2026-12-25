@@ -84,6 +84,18 @@ tmux bind-key "$next_done_key" run-shell "$CURRENT_DIR/scripts/next-done-project
 # Set up keybinding to put session in wait mode
 tmux bind-key "$wait_key" run-shell "$CURRENT_DIR/scripts/wait-session.sh"
 
+# Optional jump chord (root table, e.g. "M-j"): the key, then a pinned agent's
+# hint letter (underlined on the status bar), switches straight to it with no
+# popup. The letters are rebuilt as plain switch-client bindings whenever the
+# pins change; Any swallows a stray key so it never reaches the pane.
+snipe_key=$(tmux show-option -gqv "@agent-snipe-key")
+if [ -n "$snipe_key" ]; then
+    tmux bind-key -n "$snipe_key" switch-client -T agent-snipe
+    tmux bind-key -T agent-snipe Any refresh-client -S
+    tmux bind-key -T agent-snipe Space run-shell "$CURRENT_DIR/scripts/next-done-project.sh"
+    "$CURRENT_DIR/scripts/pin-target.sh" --bind-keys
+fi
+
 # Detect iTerm2 Control Mode (tmux -CC) and skip status polling / daemons
 # to avoid interfering with the control protocol. Keybindings above are fine.
 control_mode=$(tmux display-message -p '#{client_control_mode}' 2>/dev/null)
