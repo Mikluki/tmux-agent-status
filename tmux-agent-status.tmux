@@ -18,6 +18,21 @@ root_key=$(tmux show-option -gqv "@agent-status-root-key")
 [ -z "$next_done_key" ] && next_done_key="$default_next_done_key"
 [ -z "$wait_key" ] && wait_key="$default_wait_key"
 
+# tmux ends a command at any argument with a trailing ";", even one passed
+# as a single argv word, so "bind-key -n 'M-;'" would bind "M-" and fail.
+# Escape it so keys like "M-;" can be configured as written.
+tmux_key() {
+    local key="$1"
+    if [[ "$key" == *';' && "$key" != *'\;' ]]; then
+        key="${key%;}\\;"
+    fi
+    printf '%s' "$key"
+}
+switcher_key=$(tmux_key "$switcher_key")
+next_done_key=$(tmux_key "$next_done_key")
+wait_key=$(tmux_key "$wait_key")
+root_key=$(tmux_key "$root_key")
+
 # Default switcher view: "tree" (hierarchical session/window/pane, default)
 # or "agents" (flat list of every agent pane). Toggle mid-session with ctrl-f.
 switcher_default_mode=$(tmux show-option -gqv "@agent-switcher-default-mode")
@@ -37,6 +52,7 @@ display_method=$(tmux show-option -gqv "@agent-status-display-method")
 # Sidebar key (used in "both" mode; in "sidebar" mode the main switcher key is used)
 sidebar_key=$(tmux show-option -gqv "@agent-sidebar-key")
 [ -z "$sidebar_key" ] && sidebar_key="o"
+sidebar_key=$(tmux_key "$sidebar_key")
 
 # Helper to bind the fzf switcher using the configured display method.
 # Passes the default mode through via TMUX_AGENT_SWITCHER_MODE so the
@@ -88,7 +104,7 @@ tmux bind-key "$wait_key" run-shell "$CURRENT_DIR/scripts/wait-session.sh"
 # hint letter (underlined on the status bar), switches straight to it with no
 # popup. The letters are rebuilt as plain switch-client bindings whenever the
 # pins change; Any swallows a stray key so it never reaches the pane.
-snipe_key=$(tmux show-option -gqv "@agent-snipe-key")
+snipe_key=$(tmux_key "$(tmux show-option -gqv "@agent-snipe-key")")
 if [ -n "$snipe_key" ]; then
     tmux bind-key -n "$snipe_key" switch-client -T agent-snipe
     tmux bind-key -T agent-snipe Any refresh-client -S
