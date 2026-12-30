@@ -7,6 +7,9 @@
 #   --toggle <session:pane>   m / ctrl-i. Unpinned: pin under the derived tag,
 #                             no prompt. Pinned: unpin. The picker stays open
 #                             and reloads its rows.
+#   --pin-all                 M. Reads the picker's agent rows on stdin and pins
+#                             every unpinned one under its derived tag, in row
+#                             order. Existing pins keep their tag and place.
 #   --initial <session:pane>  r / ctrl-r. Prints the tag the picker's rename
 #                             prompt starts from: the current tag, or the
 #                             derived one when unpinned.
@@ -73,6 +76,28 @@ toggle_pin() {
     pin_checked "$pane_id" "$(derived_tag_for "$sel_name")"
 }
 
+pin_all() {
+    local rows=() row sel_name pane_id tag pinned=0 failed=0
+
+    mapfile -t rows
+    for row in "${rows[@]}"; do
+        IFS=$'\t' read -r _ sel_name _ <<< "$row"
+        pane_id="${sel_name##*:}"
+        [[ "$pane_id" == %* ]] || continue
+        pin_tag_for "$pane_id" >/dev/null && continue
+
+        tag=$(derived_tag_for "$sel_name")
+        if pin_tag_valid "$tag" && pin_set "$pane_id" "$tag"; then
+            pinned=$((pinned + 1))
+        else
+            failed=$((failed + 1))
+        fi
+    done
+
+    (( pinned == 0 )) || wake_collector
+    (( failed == 0 )) || report "No free tag for $failed agent(s): pin with r instead"
+}
+
 initial_tag() {
     local sel_name="$1"
     local tag=""
@@ -118,6 +143,9 @@ case "${1:-}" in
         ;;
     --toggle)
         toggle_pin "${2:-}"
+        ;;
+    --pin-all)
+        pin_all
         ;;
     --initial)
         initial_tag "${2:-}"

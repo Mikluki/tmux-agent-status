@@ -223,6 +223,16 @@ wait_for '[ -n "$(tmux show-option -gqv @agent-pins)" ]' || fail "m should pin"
 sleep 0.5
 expect_start "$moved" "the reload after m should keep the cursor on the pinned row"
 
+# M pins the remaining agents, keeps the existing pin first, and the cursor stays.
+first_pin=$(tmux show-option -gqv @agent-pins)
+agent_count=$(bash "$REPO_DIR/scripts/hook-based-switcher.sh" --rows-agents | wc -l)
+[ "$agent_count" -gt 1 ] || fail "the pin-all check needs more than one agent"
+printf 'M' >&3
+wait_for '[ "$(tmux show-option -gqv @agent-pins | wc -w)" -eq "$agent_count" ]' || fail "M should pin every agent"
+[[ "$(tmux show-option -gqv @agent-pins)" == "${first_pin%:*}:"* ]] || fail "M should keep the existing pin in place"
+sleep 0.5
+expect_start "$moved" "the reload after M should keep the cursor on its row"
+
 # p relaunches the popup; it reopens on the same row.
 old_sock="$SOCK"
 printf 'p' >&3

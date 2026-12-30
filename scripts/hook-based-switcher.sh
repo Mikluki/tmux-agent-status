@@ -616,7 +616,7 @@ PICKER_NORMAL_PROMPT='› '
 PICKER_INSERT_PROMPT='/ '
 PICKER_RENAME_PROMPT='tag › '
 # q quit is left off the hint so it still fits the 60-column bare popup.
-PICKER_NORMAL_HINT='i search  m pin  r rename  n notify  p preview  x close'
+PICKER_NORMAL_HINT='i search  m/M pin  r rename  n notify  p preview  x close'
 PICKER_INSERT_HINT='esc normal  C-i pin  C-r rename  C-p preview  C-x close'
 PICKER_RENAME_HINT='enter save  esc cancel'
 
@@ -725,7 +725,7 @@ parse_args() {
                 configure_state_dir "$2"
                 shift 2
                 ;;
-            --rows|--list|--rows-agents|--rows-tree|--toggle-mode|--tab-action|--preview-action|--esc-action|--enter-action)
+            --rows|--list|--rows-agents|--rows-tree|--toggle-mode|--tab-action|--pin-all-action|--preview-action|--esc-action|--enter-action)
                 SWITCHER_COMMAND="$1"
                 shift
                 ;;
@@ -793,6 +793,17 @@ case "${SWITCHER_COMMAND:-}" in
         else
             printf "execute-silent(bash %q --state-dir %q --toggle-expand {2} {1})+reload(bash %q --state-dir %q --rows)\n" \
                 "$0" "$SWITCHER_STATE_DIR" "$0" "$SWITCHER_STATE_DIR"
+        fi
+        exit 0
+        ;;
+    --pin-all-action)
+        # M: pin every unpinned agent, filtered out of view or not. Agents
+        # mode only, like m.
+        if [ "$(current_mode)" = "agents" ]; then
+            printf "execute-silent(bash %q --state-dir %q --rows-agents | bash %q --pin-all)+reload(bash %q --state-dir %q --rows)\n" \
+                "$0" "$SWITCHER_STATE_DIR" "$SCRIPT_DIR/pin-target.sh" "$0" "$SWITCHER_STATE_DIR"
+        else
+            printf 'ignore\n'
         fi
         exit 0
         ;;
@@ -997,6 +1008,7 @@ ctrl_f_bind="$ctrl_p_bind"
 # Now each picker mode has its own short hint line (see PICKER_*_HINT), and
 # change-header swaps it on every mode switch.
 tab_bind="transform(bash '$0' --state-dir '$state_dir' --tab-action)"
+pin_all_bind="transform(bash '$0' --state-dir '$state_dir' --pin-all-action)"
 rename_bind="transform(bash '$0' --state-dir '$state_dir' --rename-action {2})"
 close_bind="transform(bash '$0' --state-dir '$state_dir' --close-fzf-actions {2} {1})"
 # n: notifications on or off for the row's pane. Rows that are not panes are
@@ -1006,11 +1018,11 @@ notify_bind="execute-silent(bash '$SCRIPT_DIR/notify-target.sh' --toggle {2})+re
 # Normal-mode letters: the actions, plus `ignore` for every other typeable
 # key so nothing reaches the query. Insert mode unbinds this whole set.
 normal_binds="j:down,k:up,i:$(picker_insert_action),/:$(picker_insert_action),q:abort"
-normal_binds+=",m:$tab_bind,r:$rename_bind,n:$notify_bind,p:$ctrl_p_bind,x:$close_bind"
+normal_binds+=",m:$tab_bind,M:$pin_all_bind,r:$rename_bind,n:$notify_bind,p:$ctrl_p_bind,x:$close_bind"
 IFS=, read -r -a _picker_keys <<< "$(picker_normal_keys)"
 for _key in "${_picker_keys[@]}"; do
     case "$_key" in
-        j|k|i|/|q|m|r|n|p|x) ;;
+        j|k|i|/|q|m|M|r|n|p|x) ;;
         *) normal_binds+=",$_key:ignore" ;;
     esac
 done

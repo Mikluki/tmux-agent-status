@@ -365,6 +365,10 @@ first free of those plus 2-9 instead (`wor`, `wor2`, `wor3`; `commi`,
 `comm2`). On a pinned row it unpins. The picker stays open and the tag column
 updates in place.
 
+`M` (normal mode) pins every agent that isn't pinned yet, in list order and
+under the same derived tags, including rows a filter hides. Existing pins keep
+their tags and places, and pressing it again unpins nothing.
+
 `r` / `Ctrl-R` turns the picker's query line into a `tag ›` prompt prefilled
 with the row's tag (or the derived one when unpinned); Enter pins or renames
 and the picker stays open. An empty reply or `Esc` changes nothing, and an
@@ -434,7 +438,7 @@ set -g @agent-switcher-colors ""
 
 The switcher popup has two views. **Tree** (default) is the hierarchical session/window/pane list; `ctrl-i` expands/collapses. **Agents** is a flat list of every agent pane (any status) sorted by priority — `ask`, `done`, `working`, `wait` — with a tag column, the age of each agent's current state, a live preview pane, and 2-second refresh. The tag column is blank for unpinned agents, so it doubles as the pin indicator. Press `ctrl-f` inside the popup to toggle between views.
 
-The picker is modal. It opens in **normal** mode (prompt `›`): `j`/`k` move, `enter` switches, `m` pins or unpins, `r` renames, `n` toggles finish notifications, `p` toggles the preview, `x` closes, and `q` or `esc` quits; other keys do nothing. `i` or `/` enters **insert** mode (prompt `/`), where typing filters the list; `esc` returns to normal mode and keeps the filter. `ctrl-i`/`tab`, `ctrl-r`, `ctrl-p`/`ctrl-f`, `ctrl-x` and `ctrl-j`/`ctrl-k` work in both modes.
+The picker is modal. It opens in **normal** mode (prompt `›`): `j`/`k` move, `enter` switches, `m` pins or unpins, `M` pins every agent, `r` renames, `n` toggles finish notifications, `p` toggles the preview, `x` closes, and `q` or `esc` quits; other keys do nothing. `i` or `/` enters **insert** mode (prompt `/`), where typing filters the list; `esc` returns to normal mode and keeps the filter. `ctrl-i`/`tab`, `ctrl-r`, `ctrl-p`/`ctrl-f`, `ctrl-x` and `ctrl-j`/`ctrl-k` work in both modes.
 
 The cursor opens on the pane you opened the picker from; if that pane is not listed, on the first agent in the same window, then the same session, then the top row. After that it follows the same agent as the list refreshes or reorders, and toggling the preview reopens on the row you were on. The selected row is highlighted across its full width; its colours come from `@agent-switcher-colors` (see [Configuration](#configuration)).
 

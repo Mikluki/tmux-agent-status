@@ -58,6 +58,16 @@ case "$agents_action" in
     *abort*) fail "pinning should keep the picker open: $agents_action" ;;
 esac
 
+# ── M ─────────────────────────────────────────────────────────────
+pin_all_action="$(switcher --pin-all-action)"
+case "$pin_all_action" in
+    execute-silent\(*--rows-agents*\|*pin-target.sh*--pin-all\)+reload\(*--rows\)) ;;
+    *) fail "agents mode should pin every agent and reload on M: $pin_all_action" ;;
+esac
+switcher --set-mode tree
+[ "$(switcher --pin-all-action)" = "ignore" ] || fail "tree mode should ignore M"
+switcher --set-mode agents
+
 # ── ctrl-r ────────────────────────────────────────────────────────
 rename_action="$(switcher --rename-action 't:%5')"
 case "$rename_action" in

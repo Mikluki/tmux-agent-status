@@ -201,6 +201,28 @@ pin_remove "%14"
 toggle "api"
 assert_eq "" "$(pins_summary)" "a toggle on a row without a pane should do nothing"
 
+# ── Pin all (M) ───────────────────────────────────────────────────
+pin_all() {
+    "$REPO_DIR/scripts/pin-target.sh" --pin-all >/dev/null 2>&1
+}
+
+pin_set "%14" "bug"
+: > "$MESSAGE_LOG"
+printf 'P\tapi:%%12\trow\nP\tapi:%%14\trow\nS\tapi\trow\nP\tapi:%%16\trow\n' | pin_all
+assert_eq "bug=%14 wor=%12 wor2=%16 " "$(pins_summary)" "pin-all should pin the unpinned panes in row order and keep existing pins"
+[ -s "$MESSAGE_LOG" ] && { echo "Assertion failed: a full pin-all should be silent" >&2; exit 1; }
+printf 'P\tapi:%%12\trow\nP\tapi:%%14\trow\n' | pin_all
+assert_eq "bug=%14 wor=%12 wor2=%16 " "$(pins_summary)" "a repeated pin-all should change nothing"
+pin_all < /dev/null || { echo "Assertion failed: pin-all with no rows should succeed" >&2; exit 1; }
+for n in 2 4 6; do pin_remove "%1$n"; done
+
+for n in "" 3 4 5 6 7 8 9; do pin_set "%6$n" "wor$n"; done
+pin_set "%62" "wor2"
+printf 'P\tapi:%%12\trow\n' | pin_all
+pin_tag_for "%12" && { echo "Assertion failed: pin-all with no free tag should not pin" >&2; exit 1; }
+grep -q "No free tag for 1 agent" "$MESSAGE_LOG" || { echo "Assertion failed: pin-all should report agents it could not tag" >&2; exit 1; }
+for n in "" 2 3 4 5 6 7 8 9; do pin_remove "%6$n"; done
+
 # A Claude pane names its tag after the latest /rename in its transcript.
 TRANSCRIPT="$TMP_DIR/session.jsonl"
 cat > "$TRANSCRIPT" <<'JSONL_EOF'

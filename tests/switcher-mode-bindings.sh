@@ -68,7 +68,7 @@ bind_value() {
 has_arg "--prompt=› " || fail "the picker should open in normal mode with the › prompt"
 has_arg "--highlight-line" || fail "the selected row should be highlighted across its full width"
 grep -q -- '^--color' "$ARGS" && fail "an unset @agent-switcher-colors should add no --color"
-grep -Fq -- "--header=" "$ARGS" && grep -Fq "i search  m pin  r rename  n notify  p preview  x close" "$ARGS" \
+grep -Fq -- "--header=" "$ARGS" && grep -Fq "i search  m/M pin  r rename  n notify  p preview  x close" "$ARGS" \
     || fail "the opening header should be the normal-mode hint"
 
 normal_line=$(grep -- '^--bind=j:down,k:up,' "$ARGS" || true)
@@ -84,6 +84,10 @@ done
 case "$normal_line" in
     *",n:execute-silent("*"notify-target.sh"*"--toggle {2})+reload("*) ;;
     *) fail "normal mode should bind n to toggle notifications and reload" ;;
+esac
+case "$normal_line" in
+    *",M:transform("*"--pin-all-action)"*) ;;
+    *) fail "normal mode should bind M to pin every agent" ;;
 esac
 case "$normal_line" in
     *",a:ignore"*",z:ignore"*",space:ignore"*) ;;
@@ -181,7 +185,7 @@ reject_screen() {
 }
 
 expect_screen '^› *$' "the picker should open in normal mode with an empty › prompt"
-expect_screen 'i search  m pin' "normal mode should show the normal hint"
+expect_screen 'i search  m/M pin' "normal mode should show the normal hint"
 expect_screen 'avocado' "the seeded rows should be listed"
 ps -eo args= | grep -F -- "--listen=$STATE_DIR/fzf.sock" | grep -Fq -- "--color=bg+:#112233,gutter:-1" \
     || fail "the tmux formats in @agent-switcher-colors should be expanded at launch"
@@ -203,7 +207,7 @@ reject_screen 'banana' "typing should filter in insert mode"
 
 tmux send-keys -t t Escape
 expect_screen '^› av' "esc should return to normal mode keeping the query"
-expect_screen 'i search  m pin' "esc should restore the normal hint"
+expect_screen 'i search  m/M pin' "esc should restore the normal hint"
 reject_screen 'banana' "the filtered list should survive the return to normal mode"
 
 # Agents mode reloads the rows every 2s; the filter must outlive a reload.
