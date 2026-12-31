@@ -76,6 +76,36 @@ pins_bind_snipe() {
     tmux "${args[@]}" >/dev/null 2>&1 || true
 }
 
+# pins_store_cycle <pane_id ...> — store where the previous/next keys go, given
+# the live pinned panes in pin order. Each option is a tmux format that maps
+# the current pane to its neighbour, wrapping at the ends; from any other pane,
+# next is the first pin and previous the last. The key bindings expand it
+# inside tmux, so a jump runs no shell. No panes clears all three options.
+PINS_CYCLE_OPTION="@agent-cycle-panes"
+pins_store_cycle() {
+    local n=$# i pane list="|" next="" prev=""
+    local panes=("$@")
+
+    if (( n == 0 )); then
+        tmux set-option -gu "$PINS_CYCLE_OPTION" ";" \
+            set-option -gu @agent-cycle-next ";" \
+            set-option -gu @agent-cycle-prev >/dev/null 2>&1 || true
+        return 0
+    fi
+
+    # One flat conditional per pin: tmux limits how deep formats may nest.
+    for (( i = 0; i < n; i++ )); do
+        pane="${panes[i]}"
+        list+="$pane|"
+        next+="#{?#{==:#{pane_id},$pane},${panes[(i + 1) % n]},}"
+        prev+="#{?#{==:#{pane_id},$pane},${panes[(i + n - 1) % n]},}"
+    done
+    local pinned="#{m:*|#{pane_id}|*,$list}"
+    tmux set-option -g "$PINS_CYCLE_OPTION" "$*" ";" \
+        set-option -g @agent-cycle-next "#{?$pinned,$next,${panes[0]}}" ";" \
+        set-option -g @agent-cycle-prev "#{?$pinned,$prev,${panes[n - 1]}}" >/dev/null 2>&1 || true
+}
+
 # One "tag<TAB>pane_id<TAB>last_state" line per pin, in pin order.
 pins_read() {
     local raw record rest

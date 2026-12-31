@@ -112,6 +112,20 @@ if [ -n "$snipe_key" ]; then
     "$CURRENT_DIR/scripts/pin-target.sh" --bind-keys
 fi
 
+# Optional previous/next keys (root table, e.g. "M-U" and "M-I"): step through
+# the live pinned agents in status-bar order. The targets are formats the
+# status render keeps up to date (pins_store_cycle), so no shell runs here.
+bind_cycle_key() {
+    local key target="$2"
+    key=$(tmux_key "$1")
+    [ -n "$key" ] || return 0
+    tmux bind-key -n "$key" if-shell -F "#{$target}" \
+        "run-shell -C \"switch-client -t '#{E:$target}'\"" \
+        'display-message "No pinned agents"'
+}
+bind_cycle_key "$(tmux show-option -gqv "@agent-prev-key")" "@agent-cycle-prev"
+bind_cycle_key "$(tmux show-option -gqv "@agent-next-key")" "@agent-cycle-next"
+
 # Detect iTerm2 Control Mode (tmux -CC) and skip status polling / daemons
 # to avoid interfering with the control protocol. Keybindings above are fine.
 control_mode=$(tmux display-message -p '#{client_control_mode}' 2>/dev/null)

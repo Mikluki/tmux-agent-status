@@ -45,16 +45,22 @@ STATUS_SNIPE_KEY=""
 # focused (@agent-status-color-active). Off when unset: no default suits every
 # theme.
 STATUS_COLOR_ACTIVE=""
+# Set when a previous/next key is on, with the panes the cycle was last built
+# from (see pins_store_cycle).
+STATUS_CYCLE_KEYS=""
+STATUS_CYCLE_PANES=""
 
-# One tmux round-trip for all colours and the chord key.
+# One tmux round-trip for all colours, the chord key and the cycle state.
 load_status_colors() {
-    local raw="" working="" ask="" done="" wait="" muted="" snipe="" active=""
+    local raw="" working="" ask="" done="" wait="" muted="" snipe="" active="" cycle_keys="" cycle_panes=""
     raw=$(tmux display-message -p \
-        '#{E:@agent-status-color-working}|#{E:@agent-status-color-ask}|#{E:@agent-status-color-done}|#{E:@agent-status-color-wait}|#{E:@agent-status-color-muted}|#{@agent-snipe-key}|#{E:@agent-status-color-active}' \
+        '#{E:@agent-status-color-working}|#{E:@agent-status-color-ask}|#{E:@agent-status-color-done}|#{E:@agent-status-color-wait}|#{E:@agent-status-color-muted}|#{@agent-snipe-key}|#{E:@agent-status-color-active}|#{@agent-prev-key}#{@agent-next-key}|#{@agent-cycle-panes}' \
         2>/dev/null || true)
-    IFS='|' read -r working ask done wait muted snipe active <<< "$raw"
+    IFS='|' read -r working ask done wait muted snipe active cycle_keys cycle_panes <<< "$raw"
     STATUS_SNIPE_KEY="$snipe"
     STATUS_COLOR_ACTIVE="$active"
+    STATUS_CYCLE_KEYS="$cycle_keys"
+    STATUS_CYCLE_PANES="$cycle_panes"
 
     STATUS_COLOR_WORKING="${working:-$STATUS_COLOR_DEFAULT_WORKING}"
     STATUS_COLOR_ASK="${ask:-$STATUS_COLOR_DEFAULT_ASK}"
@@ -122,12 +128,14 @@ render_status_summary() {
     # Two spaces between tags; a wider gap before the overflow count so the
     # watchlist and the counter read as two separate things.
     local out="" spec tag state hint pane active_style
+    local cycle=()
     local i=1
     while (( i < ${#resolved[@]} )); do
         spec="${resolved[$i]}"
         i=$((i + 1))
         [ -n "$spec" ] || continue
         IFS=':' read -r tag state hint pane <<< "$spec"
+        [ "$state" = "dead" ] || cycle+=("$pane")
         [ -n "$out" ] && out+="  "
         # tmux expands #() output on every draw, per client, so the tint
         # follows that client's focused pane at once, with no re-render.
@@ -143,6 +151,11 @@ render_status_summary() {
         (( alert )) && overflow_style="#[fg=$STATUS_COLOR_ASK]"
         [ -n "$out" ] && out+="   "
         out+="${overflow_style}·${total}#[default]"
+    fi
+
+    # Keep the previous/next keys on the live pins, only when they changed.
+    if [ -n "$STATUS_CYCLE_KEYS" ] && [ "${cycle[*]}" != "$STATUS_CYCLE_PANES" ]; then
+        pins_store_cycle "${cycle[@]}"
     fi
 
     printf '%s\n' "$out"

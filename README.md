@@ -330,6 +330,16 @@ the pins change, so a jump runs no shell and is as fast as any built-in key.
 After the chord key, `Space` jumps to the next ready agent, and any other key
 cancels without reaching the pane.
 
+### Previous and next agent
+
+Set `@agent-prev-key` and `@agent-next-key` (e.g. `M-U` and `M-I`) to step
+through the pinned agents in status-bar order, across sessions and windows,
+wrapping at the ends. From a pane that isn't pinned, next goes to the first
+pin and previous to the last. Dead pins are skipped. Like the jump chord,
+these are plain tmux bindings that run no shell.
+
+### Pin lifetime and colours
+
 When a pinned pane dies, its pin is dropped if the agent had finished, and
 otherwise held in the muted colour until you unpin it. Pins last as long as
 the tmux server and are not written to disk: pane ids are recycled across
@@ -404,6 +414,8 @@ In multi-window sessions, sidebar and inbox rows labeled with a window name oper
 set -g @agent-status-key "S"
 set -g @agent-status-root-key ""            # optional extra no-prefix key for the switcher, e.g. "F9"
 set -g @agent-snipe-key ""                  # optional no-prefix jump chord, e.g. "M-j" (see Jump chord)
+set -g @agent-prev-key ""                   # optional no-prefix key: previous pinned agent, e.g. "M-U"
+set -g @agent-next-key ""                   # optional no-prefix key: next pinned agent, e.g. "M-I"
 set -g @agent-sidebar-key "o"
 set -g @agent-next-done-key "N"
 set -g @agent-wait-key "W"
